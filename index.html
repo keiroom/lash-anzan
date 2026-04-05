@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>フラッシュ暗算</title>
+<style>
+    body {
+        font-family: 'Hiragino Maru Gothic ProN', 'Rounded M+ 1c', sans-serif;
+        background-color: #f0f8ff;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        /* height:100vh から min-height:100vh に変更し、はみ出た場合のスクロールを許可 */
+        min-height: 100vh; 
+        margin: 0;
+        text-align: center;
+        color: #333;
+        overflow-x: hidden;
+    }
+    #app {
+        width: 100%;
+        max-width: 800px; /* 横向きでもゆったり表示できるよう少し広げました */
+        padding: 20px;
+        box-sizing: border-box;
+    }
+    h1 {
+        font-size: 32px;
+        color: #4a90e2;
+        margin-top: 10px;
+    }
+    .screen {
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+    }
+    .active {
+        display: flex;
+    }
+    /* 横向き（縦幅が狭い場合）でも見やすいようにマージンを調整 */
+    .setting-group {
+        margin: 10px 0;
+        font-size: 24px;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: center;
+    }
+    select, input[type="number"] {
+        font-size: 24px;
+        padding: 10px;
+        border-radius: 8px;
+        border: 2px solid #ccc;
+        margin: 5px 10px;
+    }
+    button {
+        background-color: #ff9800;
+        color: white;
+        border: none;
+        padding: 15px 40px;
+        font-size: 28px;
+        border-radius: 50px;
+        cursor: pointer;
+        margin-top: 20px;
+        margin-bottom: 20px;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        transition: transform 0.1s;
+        /* タッチしやすいように幅を広めに確保 */
+        min-width: 200px;
+    }
+    button:active {
+        transform: translateY(4px);
+        box-shadow: none;
+    }
+    #flash-number {
+        font-size: 15vw; /* 画面サイズに合わせて文字の大きさが変わるように変更 */
+        font-weight: bold;
+        color: #e74c3c;
+        min-height: 200px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    /* 画面が横長（またはPCなど）の場合の最大フォントサイズを制限 */
+    @media (min-width: 1000px) {
+        #flash-number {
+            font-size: 150px;
+        }
+    }
+    #answer-input {
+        width: 60%;
+        max-width: 300px;
+        text-align: center;
+        font-size: 40px;
+        margin-bottom: 10px;
+    }
+    .result-text {
+        font-size: 40px;
+        font-weight: bold;
+        margin: 20px 0;
+    }
+    .correct { color: #2ecc71; }
+    .incorrect { color: #e74c3c; }
+</style>
+</head>
+<body>
+
+<div id="app">
+    <div id="setup-screen" class="screen active">
+        <h1>フラッシュ暗算</h1>
+        <div class="setting-group">
+            <label>けた数:</label>
+            <select id="digits">
+                <option value="1">1けた</option>
+                <option value="2">2けた</option>
+                <option value="3">3けた</option>
+            </select>
+        </div>
+        <div class="setting-group">
+            <label>くち数 (回数):</label>
+            <select id="count">
+                <option value="3">3口</option>
+                <option value="4">4口</option>
+                <option value="5" selected>5口</option>
+                <option value="6">6口</option>
+                <option value="7">7口</option>
+                <option value="8">8口</option>
+                <option value="9">9口</option>
+                <option value="10">10口</option>
+            </select>
+        </div>
+        <div class="setting-group">
+            <label>スピード:</label>
+            <select id="speed">
+                <option value="1500">ゆっくり (1.5秒)</option>
+                <option value="1000" selected>ふつう (1.0秒)</option>
+                <option value="500">はやい (0.5秒)</option>
+            </select>
+        </div>
+        <button onclick="startGame()">スタート！</button>
+    </div>
+
+    <div id="game-screen" class="screen">
+        <div id="flash-number"></div>
+    </div>
+
+    <div id="input-screen" class="screen">
+        <h1>こたえは？</h1>
+        <input type="number" id="answer-input" placeholder="入力">
+        <button onclick="checkAnswer()">こたえる</button>
+    </div>
+
+    <div id="result-screen" class="screen">
+        <div id="result-message" class="result-text"></div>
+        <div id="correct-answer" style="font-size: 24px;"></div>
+        <button onclick="showSetup()">もういちど</button>
+    </div>
+</div>
+
+<script>
+    let numbers = [];
+    let correctSum = 0;
+    let currentIndex = 0;
+    let flashInterval;
+
+    function showScreen(screenId) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(screenId).classList.add('active');
+    }
+
+    function showSetup() {
+        showScreen('setup-screen');
+    }
+
+    function startGame() {
+        const digits = parseInt(document.getElementById('digits').value);
+        const count = parseInt(document.getElementById('count').value);
+        
+        numbers = [];
+        correctSum = 0;
+        const min = Math.pow(10, digits - 1);
+        const max = Math.pow(10, digits) - 1;
+
+        for (let i = 0; i < count; i++) {
+            let num = digits === 1 ? Math.floor(Math.random() * 9) + 1 : Math.floor(Math.random() * (max - min + 1)) + min;
+            numbers.push(num);
+            correctSum += num;
+        }
+
+        currentIndex = 0;
+        showScreen('game-screen');
+        
+        document.getElementById('flash-number').textContent = "Ready?";
+        setTimeout(playFlash, 1000);
+    }
+
+    function playFlash() {
+        const speed = parseInt(document.getElementById('speed').value);
+        const displayTime = speed * 0.7;
+        const blankTime = speed * 0.3;
+
+        function showNextNumber() {
+            if (currentIndex >= numbers.length) {
+                document.getElementById('flash-number').textContent = "";
+                showScreen('input-screen');
+                document.getElementById('answer-input').value = "";
+                // タブレットの場合、自動フォーカスでキーボードが突然出てくると驚くことがあるため
+                // 意図的に focus() は外すか、お子様の使い勝手を見て後で追加してください。
+                return;
+            }
+
+            document.getElementById('flash-number').textContent = numbers[currentIndex];
+            
+            setTimeout(() => {
+                document.getElementById('flash-number').textContent = "";
+                currentIndex++;
+                setTimeout(showNextNumber, blankTime);
+            }, displayTime);
+        }
+
+        showNextNumber();
+    }
+
+    function checkAnswer() {
+        // 何も入力されていない場合は0として扱うか、計算させないようにする
+        const inputVal = document.getElementById('answer-input').value;
+        if (inputVal === "") return; // 空欄なら何もしない
+
+        const userAnswer = parseInt(inputVal);
+        const resultMessage = document.getElementById('result-message');
+        const correctAnswerDiv = document.getElementById('correct-answer');
+
+        if (userAnswer === correctSum) {
+            resultMessage.textContent = "大せいかい！🎉";
+            resultMessage.className = "result-text correct";
+        } else {
+            resultMessage.textContent = "ざんねん！💦";
+            resultMessage.className = "result-text incorrect";
+        }
+
+        correctAnswerDiv.innerHTML = `せいかいは <strong>${correctSum}</strong> でした！<br>（${numbers.join(' + ')}）`;
+        showScreen('result-screen');
+    }
+</script>
+
+</body>
+</html>
