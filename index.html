@@ -89,6 +89,7 @@
     #flash-number {
         font-size: 15vw;
         font-weight: bold;
+        /* 基本の色は赤色（本番用） */
         color: #e74c3c;
         min-height: 200px;
         display: flex;
@@ -166,7 +167,6 @@
 </div>
 
 <script>
-    // 学年と難易度に応じた設定データ
     const presets = {
         "g1-2": {
             "easy":   { digits: 1, count: 3, speed: 1500, label: "1けた / 3口 / 1.5秒間隔" },
@@ -195,7 +195,6 @@
     let currentIndex = 0;
     let currentConfig = {};
 
-    // 画面の表示を切り替える関数
     function showScreen(screenId) {
         document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
         document.getElementById(screenId).classList.add('active');
@@ -205,7 +204,6 @@
         showScreen('setup-screen');
     }
 
-    // 選択された内容に応じて「設定内容」のテキストを更新する
     function updateInfo() {
         const grade = document.getElementById('grade').value;
         const diff = document.getElementById('difficulty').value;
@@ -213,9 +211,7 @@
         document.getElementById('setting-details').textContent = currentConfig.label;
     }
 
-    // ゲーム開始
     function startGame() {
-        // 設定を読み込む
         const digits = currentConfig.digits;
         const count = currentConfig.count;
         
@@ -224,7 +220,6 @@
         const min = Math.pow(10, digits - 1);
         const max = Math.pow(10, digits) - 1;
 
-        // 問題の生成
         for (let i = 0; i < count; i++) {
             let num = digits === 1 ? Math.floor(Math.random() * 9) + 1 : Math.floor(Math.random() * (max - min + 1)) + min;
             numbers.push(num);
@@ -234,15 +229,43 @@
         currentIndex = 0;
         showScreen('game-screen');
         
-        document.getElementById('flash-number').textContent = "Ready?";
-        setTimeout(playFlash, 1000);
+        // 問題スタートではなく、カウントダウン関数を呼び出す
+        startCountdown();
+    }
+
+    // カウントダウン処理
+    function startCountdown() {
+        const flashDiv = document.getElementById('flash-number');
+        let countdown = 3;
+        
+        // カウントダウン用のスタイル（青色にして本番と区別）
+        flashDiv.style.color = '#4a90e2'; 
+        flashDiv.textContent = countdown;
+
+        const intervalId = setInterval(() => {
+            countdown--;
+            if (countdown > 0) {
+                // 2, 1 を表示
+                flashDiv.textContent = countdown;
+            } else {
+                // カウントダウン終了
+                clearInterval(intervalId);
+                flashDiv.textContent = ""; // 画面を一度クリアして「間」を作る
+                
+                // 本番用のスタイル（赤色）に戻す
+                flashDiv.style.color = '#e74c3c'; 
+                
+                // 0.5秒後に本番の問題をスタートさせる
+                setTimeout(playFlash, 500);
+            }
+        }, 1000); // 1秒ごとにカウントダウン
     }
 
     // フラッシュ表示の処理
     function playFlash() {
         const speed = currentConfig.speed;
-        const displayTime = speed * 0.7; // 7割の時間表示
-        const blankTime = speed * 0.3;   // 3割の時間空白（残像効果）
+        const displayTime = speed * 0.7; 
+        const blankTime = speed * 0.3;   
 
         function showNextNumber() {
             if (currentIndex >= numbers.length) {
@@ -264,7 +287,6 @@
         showNextNumber();
     }
 
-    // 答え合わせ
     function checkAnswer() {
         const inputVal = document.getElementById('answer-input').value;
         if (inputVal === "") return; 
@@ -285,7 +307,6 @@
         showScreen('result-screen');
     }
 
-    // 初回読み込み時に設定表示を更新しておく
     window.onload = updateInfo;
 </script>
 
