@@ -89,16 +89,22 @@
     #flash-number {
         font-size: 15vw;
         font-weight: bold;
-        /* 基本の色は赤色（本番用） */
         color: #e74c3c;
         min-height: 200px;
         display: flex;
         align-items: center;
         justify-content: center;
     }
+    /* 文字列（Ready? / START!）を表示する時用の少し小さめのサイズ */
+    .text-mode {
+        font-size: 10vw !important;
+    }
     @media (min-width: 1000px) {
         #flash-number {
             font-size: 150px;
+        }
+        .text-mode {
+            font-size: 100px !important;
         }
     }
     input[type="number"] {
@@ -229,39 +235,49 @@
         currentIndex = 0;
         showScreen('game-screen');
         
-        // 問題スタートではなく、カウントダウン関数を呼び出す
-        startCountdown();
+        // 1. まずは「Ready?」を青色で表示
+        const flashDiv = document.getElementById('flash-number');
+        flashDiv.style.color = '#4a90e2'; 
+        flashDiv.classList.add('text-mode'); 
+        flashDiv.textContent = "Ready?";
+
+        // 2. 1秒後にカウントダウンを開始
+        setTimeout(startCountdown, 1000);
     }
 
-    // カウントダウン処理
     function startCountdown() {
         const flashDiv = document.getElementById('flash-number');
         let countdown = 3;
         
-        // カウントダウン用のスタイル（青色にして本番と区別）
-        flashDiv.style.color = '#4a90e2'; 
+        // カウントダウンの数字は大きいフォントに戻す
+        flashDiv.classList.remove('text-mode'); 
         flashDiv.textContent = countdown;
 
         const intervalId = setInterval(() => {
             countdown--;
             if (countdown > 0) {
-                // 2, 1 を表示
                 flashDiv.textContent = countdown;
             } else {
                 // カウントダウン終了
                 clearInterval(intervalId);
-                flashDiv.textContent = ""; // 画面を一度クリアして「間」を作る
                 
-                // 本番用のスタイル（赤色）に戻す
+                // 3. 「START!」を赤色で表示
                 flashDiv.style.color = '#e74c3c'; 
-                
-                // 0.5秒後に本番の問題をスタートさせる
-                setTimeout(playFlash, 500);
+                flashDiv.classList.add('text-mode');
+                flashDiv.textContent = "START!";
+
+                // 4. 少しだけSTART!を見せてから、間を作って本番開始
+                setTimeout(() => {
+                    flashDiv.textContent = ""; 
+                    flashDiv.classList.remove('text-mode'); // 本番用にフォントサイズを戻す
+                    
+                    // 0.3秒の空白のあとに問題開始
+                    setTimeout(playFlash, 300);
+                }, 800);
             }
-        }, 1000); // 1秒ごとにカウントダウン
+        }, 1000);
     }
 
-    // フラッシュ表示の処理
     function playFlash() {
         const speed = currentConfig.speed;
         const displayTime = speed * 0.7; 
