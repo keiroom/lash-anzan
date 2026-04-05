@@ -12,8 +12,7 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        /* height:100vh から min-height:100vh に変更し、はみ出た場合のスクロールを許可 */
-        min-height: 100vh; 
+        min-height: 100vh;
         margin: 0;
         text-align: center;
         color: #333;
@@ -21,7 +20,7 @@
     }
     #app {
         width: 100%;
-        max-width: 800px; /* 横向きでもゆったり表示できるよう少し広げました */
+        max-width: 800px;
         padding: 20px;
         box-sizing: border-box;
     }
@@ -29,6 +28,7 @@
         font-size: 32px;
         color: #4a90e2;
         margin-top: 10px;
+        margin-bottom: 30px;
     }
     .screen {
         display: none;
@@ -40,21 +40,33 @@
     .active {
         display: flex;
     }
-    /* 横向き（縦幅が狭い場合）でも見やすいようにマージンを調整 */
     .setting-group {
-        margin: 10px 0;
-        font-size: 24px;
+        margin: 15px 0;
+        font-size: 26px;
         display: flex;
         flex-wrap: wrap;
         justify-content: center;
         align-items: center;
+        width: 100%;
     }
-    select, input[type="number"] {
+    select {
         font-size: 24px;
-        padding: 10px;
+        padding: 12px;
         border-radius: 8px;
-        border: 2px solid #ccc;
+        border: 2px solid #4a90e2;
         margin: 5px 10px;
+        background-color: white;
+        cursor: pointer;
+    }
+    .info-box {
+        background-color: #e3f2fd;
+        border-radius: 10px;
+        padding: 15px;
+        margin: 20px 0;
+        font-size: 20px;
+        color: #0277bd;
+        width: 90%;
+        max-width: 500px;
     }
     button {
         background-color: #ff9800;
@@ -68,7 +80,6 @@
         margin-bottom: 20px;
         box-shadow: 0 4px 6px rgba(0,0,0,0.2);
         transition: transform 0.1s;
-        /* タッチしやすいように幅を広めに確保 */
         min-width: 200px;
     }
     button:active {
@@ -76,7 +87,7 @@
         box-shadow: none;
     }
     #flash-number {
-        font-size: 15vw; /* 画面サイズに合わせて文字の大きさが変わるように変更 */
+        font-size: 15vw;
         font-weight: bold;
         color: #e74c3c;
         min-height: 200px;
@@ -84,17 +95,19 @@
         align-items: center;
         justify-content: center;
     }
-    /* 画面が横長（またはPCなど）の場合の最大フォントサイズを制限 */
     @media (min-width: 1000px) {
         #flash-number {
             font-size: 150px;
         }
     }
-    #answer-input {
+    input[type="number"] {
         width: 60%;
         max-width: 300px;
         text-align: center;
         font-size: 40px;
+        padding: 10px;
+        border-radius: 8px;
+        border: 2px solid #ccc;
         margin-bottom: 10px;
     }
     .result-text {
@@ -111,35 +124,27 @@
 <div id="app">
     <div id="setup-screen" class="screen active">
         <h1>フラッシュ暗算</h1>
+        
         <div class="setting-group">
-            <label>けた数:</label>
-            <select id="digits">
-                <option value="1">1けた</option>
-                <option value="2">2けた</option>
-                <option value="3">3けた</option>
+            <select id="grade" onchange="updateInfo()">
+                <option value="g1-2">小学1〜2年生</option>
+                <option value="g3-4">小学3〜4年生</option>
+                <option value="g5-6">小学5〜6年生</option>
+                <option value="jh">中学生</option>
+            </select>
+            
+            <select id="difficulty" onchange="updateInfo()">
+                <option value="easy">かんたん</option>
+                <option value="normal" selected>ふつう</option>
+                <option value="hard">むずかしい</option>
             </select>
         </div>
-        <div class="setting-group">
-            <label>くち数 (回数):</label>
-            <select id="count">
-                <option value="3">3口</option>
-                <option value="4">4口</option>
-                <option value="5" selected>5口</option>
-                <option value="6">6口</option>
-                <option value="7">7口</option>
-                <option value="8">8口</option>
-                <option value="9">9口</option>
-                <option value="10">10口</option>
-            </select>
+
+        <div class="info-box">
+            設定内容：<br>
+            <strong id="setting-details">1けた / 5口 / 1.0秒間隔</strong>
         </div>
-        <div class="setting-group">
-            <label>スピード:</label>
-            <select id="speed">
-                <option value="1500">ゆっくり (1.5秒)</option>
-                <option value="1000" selected>ふつう (1.0秒)</option>
-                <option value="500">はやい (0.5秒)</option>
-            </select>
-        </div>
+
         <button onclick="startGame()">スタート！</button>
     </div>
 
@@ -161,11 +166,36 @@
 </div>
 
 <script>
+    // 学年と難易度に応じた設定データ
+    const presets = {
+        "g1-2": {
+            "easy":   { digits: 1, count: 3, speed: 1500, label: "1けた / 3口 / 1.5秒間隔" },
+            "normal": { digits: 1, count: 5, speed: 1000, label: "1けた / 5口 / 1.0秒間隔" },
+            "hard":   { digits: 2, count: 3, speed: 1500, label: "2けた / 3口 / 1.5秒間隔" }
+        },
+        "g3-4": {
+            "easy":   { digits: 1, count: 10, speed: 800,  label: "1けた / 10口 / 0.8秒間隔" },
+            "normal": { digits: 2, count: 5,  speed: 1200, label: "2けた / 5口 / 1.2秒間隔" },
+            "hard":   { digits: 2, count: 8,  speed: 1000, label: "2けた / 8口 / 1.0秒間隔" }
+        },
+        "g5-6": {
+            "easy":   { digits: 2, count: 5,  speed: 1000, label: "2けた / 5口 / 1.0秒間隔" },
+            "normal": { digits: 2, count: 10, speed: 800,  label: "2けた / 10口 / 0.8秒間隔" },
+            "hard":   { digits: 3, count: 5,  speed: 1500, label: "3けた / 5口 / 1.5秒間隔" }
+        },
+        "jh": {
+            "easy":   { digits: 2, count: 10, speed: 600,  label: "2けた / 10口 / 0.6秒間隔（高速）" },
+            "normal": { digits: 3, count: 8,  speed: 1200, label: "3けた / 8口 / 1.2秒間隔" },
+            "hard":   { digits: 3, count: 10, speed: 700,  label: "3けた / 10口 / 0.7秒間隔（超高速）" }
+        }
+    };
+
     let numbers = [];
     let correctSum = 0;
     let currentIndex = 0;
-    let flashInterval;
+    let currentConfig = {};
 
+    // 画面の表示を切り替える関数
     function showScreen(screenId) {
         document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
         document.getElementById(screenId).classList.add('active');
@@ -175,15 +205,26 @@
         showScreen('setup-screen');
     }
 
+    // 選択された内容に応じて「設定内容」のテキストを更新する
+    function updateInfo() {
+        const grade = document.getElementById('grade').value;
+        const diff = document.getElementById('difficulty').value;
+        currentConfig = presets[grade][diff];
+        document.getElementById('setting-details').textContent = currentConfig.label;
+    }
+
+    // ゲーム開始
     function startGame() {
-        const digits = parseInt(document.getElementById('digits').value);
-        const count = parseInt(document.getElementById('count').value);
+        // 設定を読み込む
+        const digits = currentConfig.digits;
+        const count = currentConfig.count;
         
         numbers = [];
         correctSum = 0;
         const min = Math.pow(10, digits - 1);
         const max = Math.pow(10, digits) - 1;
 
+        // 問題の生成
         for (let i = 0; i < count; i++) {
             let num = digits === 1 ? Math.floor(Math.random() * 9) + 1 : Math.floor(Math.random() * (max - min + 1)) + min;
             numbers.push(num);
@@ -197,18 +238,17 @@
         setTimeout(playFlash, 1000);
     }
 
+    // フラッシュ表示の処理
     function playFlash() {
-        const speed = parseInt(document.getElementById('speed').value);
-        const displayTime = speed * 0.7;
-        const blankTime = speed * 0.3;
+        const speed = currentConfig.speed;
+        const displayTime = speed * 0.7; // 7割の時間表示
+        const blankTime = speed * 0.3;   // 3割の時間空白（残像効果）
 
         function showNextNumber() {
             if (currentIndex >= numbers.length) {
                 document.getElementById('flash-number').textContent = "";
                 showScreen('input-screen');
                 document.getElementById('answer-input').value = "";
-                // タブレットの場合、自動フォーカスでキーボードが突然出てくると驚くことがあるため
-                // 意図的に focus() は外すか、お子様の使い勝手を見て後で追加してください。
                 return;
             }
 
@@ -224,10 +264,10 @@
         showNextNumber();
     }
 
+    // 答え合わせ
     function checkAnswer() {
-        // 何も入力されていない場合は0として扱うか、計算させないようにする
         const inputVal = document.getElementById('answer-input').value;
-        if (inputVal === "") return; // 空欄なら何もしない
+        if (inputVal === "") return; 
 
         const userAnswer = parseInt(inputVal);
         const resultMessage = document.getElementById('result-message');
@@ -241,9 +281,12 @@
             resultMessage.className = "result-text incorrect";
         }
 
-        correctAnswerDiv.innerHTML = `せいかいは <strong>${correctSum}</strong> でした！<br>（${numbers.join(' + ')}）`;
+        correctAnswerDiv.innerHTML = `せいかいは <strong>${correctSum}</strong> でした！<br><span style="font-size:18px; color:#666;">（${numbers.join(' + ')}）</span>`;
         showScreen('result-screen');
     }
+
+    // 初回読み込み時に設定表示を更新しておく
+    window.onload = updateInfo;
 </script>
 
 </body>
